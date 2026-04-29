@@ -26,11 +26,18 @@ You need Visual Studio Code with nRF Connect plug-in installed.
 - Open the directory in Visual Studio Code
 - Click on the nRF Connect plug-in icon in Visual Studio Code
 <img src="pictures/step1.png" style="zoom:100%;" />
+- Make sure you are using **SDK v3.3.0** and **Toolchain v3.3.0**.
 - Enter the needed information and click on "Generate and Build"
 <img src="pictures/step2.png" style="zoom:100%;" />
 - Click on Flash
 - Open VCOM1 and you should see something in the Terminal
 <img src="pictures/step3.png" style="zoom:100%;" />
+
+## Some screenshots from the iOS App
+<img src="pictures/RSS_App_Homepage.png" style="zoom:100%;" />
+<img src="pictures/RSS_App_RAB7.png" style="zoom:100%;" />
+<img src="pictures/RSS_App_DPS368.png" style="zoom:100%;" />
+
 
 ## Legal Disclaimer
 
