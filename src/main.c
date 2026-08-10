@@ -1,7 +1,10 @@
-/*
- * Copyright (c) 2016 Intel Corporation
- *
- * SPDX-License-Identifier: Apache-2.0
+/**
+* Rutronik Elektronische Bauelemente GmbH Disclaimer: The evaluation board
+* including the software is for testing purposes only and,
+* because it has limited functions and limited resilience, is not suitable
+* for permanent use under real conditions. If the evaluation board is
+* nevertheless used under real conditions, this is done at one’s responsibility;
+* any liability of Rutronik is insofar excluded
  */
 
 #include <stdio.h>
@@ -46,12 +49,12 @@ static bool notify_mysensor_enabled = false;
 static ssize_t write_char(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf,
 			 uint16_t len, uint16_t offset, uint8_t flags);
 
-/* STEP 13 - Define the configuration change callback function for the MYSENSOR characteristic */
+/**
+ * Callback function for handling configuration changes to the custom characteristic
+ */
 static void mylbsbc_ccc_mysensor_cfg_changed(const struct bt_gatt_attr *attr, uint16_t value)
 {
 	notify_mysensor_enabled = (value == BT_GATT_CCC_NOTIFY);
-
-	printk("Notify enabled: %d \n", (int)notify_mysensor_enabled);
 }
 
 BT_GATT_SERVICE_DEFINE(my_lbs_svc, BT_GATT_PRIMARY_SERVICE(BT_UUID_SERVICE),
@@ -59,33 +62,21 @@ BT_GATT_SERVICE_DEFINE(my_lbs_svc, BT_GATT_PRIMARY_SERVICE(BT_UUID_SERVICE),
 				BT_GATT_CCC(mylbsbc_ccc_mysensor_cfg_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE),
 );
 
+/**
+ * Callback function for handling writes to the custom characteristic
+ */
 static ssize_t write_char(struct bt_conn *conn, const struct bt_gatt_attr *attr, const void *buf,
 			 uint16_t len, uint16_t offset, uint8_t flags)
 {
-	printk("write_char - len is %d \n", len);
-
 	uint8_t cmd = *((uint8_t*) buf);
-
-	printk("CMD is : %d \n", (int)cmd);
-
-	/*const char *value = attr->user_data;
-
-	some_data = some_data + 1;
-
-	return bt_gatt_attr_read(conn, attr, buf, len, offset, value, sizeof(*value));*/
-
 	if (cmd == 0)
 	{
+		// Send back sensorboard  mask
 		uint32_t sensors = (1 << 6); // RAB7
-		int retval = bt_gatt_notify(NULL, &my_lbs_svc.attrs[2], &sensors, sizeof(sensors));
-		printk("Write char: %d \n", retval);
+		bt_gatt_notify(NULL, &my_lbs_svc.attrs[2], &sensors, sizeof(sensors));
 	}
-
 	return len;
 }
-
-/* 1000 msec = 1 sec */
-#define SLEEP_TIME_MS   1000
 
 /* The devicetree node identifier for the "led0" alias. */
 #define LED0_NODE DT_ALIAS(led0)
@@ -108,16 +99,13 @@ static ssize_t write_char(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 // Get access to the BME690
 #define I2C_BME690_NODE DT_NODELABEL(bme690sensor)
 
-/*
- * A build error on this line means your board is unsupported.
- * See the sample documentation for information on how to fix this.
- */
+// Get access to the LED
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(LED0_NODE, gpios);
 
 // BT initialization handler
 static void bt_ready(int err) 
 {
-	printf("bt_ready: %d\n", err);
+	printf("bt_ready callback: %d\n", err);
     if (err) {
         return;
     }
@@ -140,10 +128,6 @@ static const struct bt_data ad[] = {
 
 static unsigned char url_data[] ={0x17,'/','/','r','u','t','r','o','n','i','k','.','c','o','m'};
 
-/*static const struct bt_data sd[] = {
-    BT_DATA_BYTES(BT_DATA_UUID128_ALL, 0x84, 0xaa, 0x60, 0x74, 0x52, 0x8a, 0x8b,
-                  0x86, 0xd3, 0x4c, 0xb7, 0x1d, 0x1d, 0xdc, 0x53, 0x8d),
-};*/
 static const struct bt_data sd[] = {
     BT_DATA(BT_DATA_URI, url_data,sizeof(url_data)),
 };
@@ -152,23 +136,16 @@ struct bt_conn *my_conn;
 
 static void connected(struct bt_conn *conn, uint8_t err) {
     printk("BLE connected: err = %d\n", err);
-
 	if(err){
 		printk("Error, return...\n");
 		return;
 	}
-
 	my_conn = bt_conn_ref(conn);
-
-	// gpio_pin_set_dt(&led_ble_connection, 1);
 }
 
 static void disconnected(struct bt_conn *conn, uint8_t reason) {
     printk("BLE disconnected: reason = %d\n", reason);
-
 	bt_conn_unref(my_conn);
-
-	// gpio_pin_set_dt(&led_ble_connection, 0);
 }
 
 void on_le_param_updated(struct bt_conn *conn, uint16_t interval, uint16_t latency, uint16_t timeout)
@@ -395,32 +372,6 @@ static void notify_bme690_value(bme69x_data_t* bme_data)
 
 #define I2C20_NODE DT_NODELABEL(i2c20)
 
-static void scan_i2c20(void)
-{
-    const struct device *bus = DEVICE_DT_GET(I2C20_NODE);
-
-    if (!device_is_ready(bus)) {
-        printk("i2c20 not ready\n");
-        return;
-    }
-
-    printk("Scanning i2c20...\n");
-
-    for (uint8_t addr = 0x08; addr < 0x78; addr++) {
-        struct i2c_msg msg;
-        uint8_t dummy;
-
-        msg.buf = &dummy;
-        msg.len = 0;
-        msg.flags = I2C_MSG_WRITE | I2C_MSG_STOP;
-
-        int ret = i2c_transfer(bus, &msg, 1, addr);
-        if (ret == 0) {
-            printk("Found I2C device at 0x%02x\n", addr);
-        }
-    }
-}
-
 const struct device *bmm350_dev = DEVICE_DT_GET_ANY(bosch_bmm350);
 
 static struct sensor_value simple;
@@ -428,13 +379,12 @@ static struct sensor_value simple;
 int main(void)
 {
 	int ret;
-	bool led_state = true;
+
+	printf("NRF54LM20_DK_RAB7_SensorFusion software example.\n");
 
 	if (!gpio_is_ready_dt(&led)) {
 		return 0;
 	}
-
-	printf("Test\n");
 
 	ret = gpio_pin_configure_dt(&led, GPIO_OUTPUT_ACTIVE);
 	if (ret < 0) {
@@ -448,33 +398,14 @@ int main(void)
 	ble_result = bt_conn_cb_register(&conn_callbacks);
 	printk("bt_conn_cb_register: %d \n", ble_result);
 
-	//ble_result = bt_le_adv_start(adv_param, ad, ARRAY_SIZE(ad), sd, ARRAY_SIZE(sd));
-	// printk("bt_le_adv_start: %d \n", ble_result);
 	k_work_init(&adv_work, adv_work_handler);
 	advertising_start();
-
-	scan_i2c20();
 	
 	if (!device_is_ready(bmm350_dev))
 	{
 		printf("BMM350 is not ready...\n");
 		return 0;
 	}
-
-	ret = sensor_sample_fetch(bmm350_dev);
-	if (ret != 0)
-	{
-		printf("Cannot sensor_sample_fetch\n");
-	}
-
-	ret = sensor_channel_get(bmm350_dev, SENSOR_CHAN_MAGN_X, &simple);
-	printf("ret = %d Value x: %f\n", ret, sensor_value_to_double(&simple));
-
-	ret = sensor_channel_get(bmm350_dev, SENSOR_CHAN_MAGN_Y, &simple);
-	printf("ret = %d Value y: %f\n", ret, sensor_value_to_double(&simple));
-
-	ret = sensor_channel_get(bmm350_dev, SENSOR_CHAN_MAGN_Z, &simple);
-	printf("ret = %d Value z: %f\n", ret, sensor_value_to_double(&simple));
 
 	// I2C stuff
 	static const struct i2c_dt_spec dev_i2c = I2C_DT_SPEC_GET(I2C_SGP41_NODE);
@@ -491,9 +422,7 @@ int main(void)
 		return 0;
 	}
 	dps368_set_i2c_spec(&dev_i2c_dps368);
-
 	printf("dsp368 init: %d\n", dps368_init());
-
 
 	// BMI 323
 	static const struct i2c_dt_spec dev_i2c_bmi323 = I2C_DT_SPEC_GET(I2C_BMI323_NODE);
@@ -517,7 +446,6 @@ int main(void)
 		return 0;
 	}
 
-
 	// SHT41
 	static const struct i2c_dt_spec dev_i2c_sht41 = I2C_DT_SPEC_GET(I2C_SHT41_NODE);
 	if (!device_is_ready(dev_i2c_sht41.bus)) {
@@ -532,8 +460,7 @@ int main(void)
 		printf("Error getting sht41 serial number\n");
 		return 0;
 	}
-
-	printf("Serial number is :0x%x\n", sht41_serial);
+	printf("SHT41 Serial number is :0x%x\n", sht41_serial);
 
 	// BMP585
 	static const struct i2c_dt_spec dev_i2c_bmp585 = I2C_DT_SPEC_GET(I2C_BMP585_NODE);
@@ -562,7 +489,6 @@ int main(void)
 		printf("Cannot init bme690 app\n");
 		return 0;	
 	}
-
 
 	// SGP41
 	sgp41_serial_number_t serial_number;
@@ -603,175 +529,6 @@ int main(void)
 	GasIndexAlgorithm_init(&gas_index_nox_params, GasIndexAlgorithm_ALGORITHM_TYPE_NOX);
 
 	// Do measurement
-for(;;)
-{
-    if (counter == 0)
-    {
-        uint16_t comp_rh = (uint16_t)comp_humidity * 65535 / 100;
-        uint16_t comp_t = (uint16_t)(comp_temperature + 45) * 65535 / 175;
-
-        ret = sgp41_measure_raw_signals(comp_rh, comp_t);
-        if (ret != 0){
-            printf("Cannot do measurement: %d \n", ret);
-            return 0;
-        }
-    }
-
-    ret = sensor_sample_fetch(bmm350_dev);
-    if (ret != 0)
-    {
-        printf("Cannot sensor_sample_fetch\n");
-        return 0;
-    }
-
-    k_msleep(100);
-
-    if (counter == 0)
-    {
-        uint16_t nox = 0;
-        uint16_t voc = 0;
-
-        ret = sgp41_read_raw_signals(&voc, &nox);
-        if (ret != 0){
-            printf("Cannot read measurement: %d \n", ret);
-            return 0;
-        }
-
-        int32_t voc_index = 0;
-        int32_t nox_index = 0;
-
-        GasIndexAlgorithm_process(&gas_index_voc_params, voc, &voc_index);
-        GasIndexAlgorithm_process(&gas_index_nox_params, nox, &nox_index);
-
-        printf("SGP41: VOC raw=%u, NOx raw=%u, VOC index=%d, NOx index=%d\n",
-               voc, nox, voc_index, nox_index);
-
-        notify_sgp41_value(voc, nox, voc_index, nox_index);
-
-
-        float temperature = 0;
-        float pressure = 0;
-
-        ret = dps368_get_values(&pressure, &temperature);
-        if (ret != 0){
-            printf("dps368_get_values: %d \n", ret);
-            return 0;
-        }
-
-        pressure = pressure * 100;
-
-        printf("DPS368: pressure=%.2f Pa, temperature=%.2f C\n",
-               pressure, temperature);
-
-        notify_dps368_value(pressure, temperature);
-
-
-        float humidity = 0;
-
-        ret = sht41_get_temperature_and_humidity(&temperature, &humidity);
-        if (ret != 0)
-        {
-            printf("sht41 get value error: %d\n", ret);
-            return 0;
-        }
-
-        printf("SHT41: temperature=%.2f C, humidity=%.2f %%RH\n",
-               temperature, humidity);
-
-        notify_sht41_value(temperature, humidity);
-
-        // Store for compensation of SGP41 values
-        comp_humidity = humidity;
-        comp_temperature = temperature;
-
-
-        if (bmp585_read_data(&temperature, &pressure) != 0)
-        {
-            printf("Cannot read bmp585 data\n");
-            return 0;
-        }
-
-        printf("BMP585: pressure=%.2f Pa, temperature=%.2f C\n",
-               pressure, temperature);
-
-        notify_bmp585_value(pressure, temperature);
-    }
-
-    counter++;
-    if (counter >= 9) counter = 0;
-
-
-    float mag_x = 0;
-    float mag_y = 0;
-    float mag_z = 0;
-
-    sensor_channel_get(bmm350_dev, SENSOR_CHAN_MAGN_X, &simple);
-    mag_x = sensor_value_to_float(&simple);
-
-    sensor_channel_get(bmm350_dev, SENSOR_CHAN_MAGN_Y, &simple);
-    mag_y = sensor_value_to_float(&simple);
-
-    sensor_channel_get(bmm350_dev, SENSOR_CHAN_MAGN_Z, &simple);
-    mag_z = sensor_value_to_float(&simple);
-
-    printf("BMM350: mag_x=%.3f, mag_y=%.3f, mag_z=%.3f\n",
-           mag_x, mag_y, mag_z);
-
-    notify_bmm350_value(0, mag_x, mag_y, mag_z);
-
-
-    bmi323_values_t bmi323_values;
-
-    if (bmi323_get_data(&bmi323_values) != 0)
-    {
-        printf("Bmi323 get data error\n");
-        return 0;
-    }
-
-    printf("BMI323: acc_x=%d, acc_y=%d, acc_z=%d, gyr_x=%d, gyr_y=%d, gyr_z=%d\n",
-           bmi323_values.acc_x,
-           bmi323_values.acc_y,
-           bmi323_values.acc_z,
-           bmi323_values.gyr_x,
-           bmi323_values.gyr_y,
-           bmi323_values.gyr_z);
-
-    notify_bmi323_value(bmi323_values);
-
-
-    uint8_t fields_count = 0;
-
-    if (bme690_data_available(&fields_count) == 0)
-    {
-        for(uint8_t field_idx = 0; field_idx < fields_count; ++field_idx)
-        {
-            bme69x_data_t bme690_data = {0};
-
-            if (bme690_data_read(&bme690_data, field_idx))
-            {
-                printf("BME690[%u]: status=%u, gas_index=%u, meas_index=%u, "
-                       "res_heat=%u, idac=%u, gas_wait=%u, "
-                       "temperature=%.2f C, pressure=%.2f Pa, humidity=%.2f %%RH, gas_resistance=%.2f Ohm\n",
-                       field_idx,
-                       bme690_data.status,
-                       bme690_data.gas_index,
-                       bme690_data.meas_index,
-                       bme690_data.res_heat,
-                       bme690_data.idac,
-                       bme690_data.gas_wait,
-                       bme690_data.temperature,
-                       bme690_data.pressure,
-                       bme690_data.humidity,
-                       bme690_data.gas_resistance);
-
-                notify_bme690_value(&bme690_data);
-            }
-        }
-    }
-
-    printf("--------------------------------------------------\n");
-}
-/*	// Do measurement
 	for(;;)
 	{
 		if (counter == 0)
@@ -794,13 +551,14 @@ for(;;)
 		}
 
 		k_msleep(100);
+		gpio_pin_toggle_dt(&led);
 
 		if (counter == 0)
 		{
 			uint16_t nox = 0;
 			uint16_t voc = 0;
 
-			ret = sgp41_read_raw_signals(&voc, & nox);
+			ret = sgp41_read_raw_signals(&voc, &nox);
 			if (ret != 0){
 				printf("Cannot read measurement: %d \n", ret);
 				return 0;
@@ -812,21 +570,31 @@ for(;;)
 			GasIndexAlgorithm_process(&gas_index_voc_params, voc, &voc_index);
 			GasIndexAlgorithm_process(&gas_index_nox_params, nox, &nox_index);
 
+			printf("SGP41: VOC raw=%u, NOx raw=%u, VOC index=%d, NOx index=%d\n",
+				voc, nox, voc_index, nox_index);
+
 			notify_sgp41_value(voc, nox, voc_index, nox_index);
+
 
 			float temperature = 0;
 			float pressure = 0;
+
 			ret = dps368_get_values(&pressure, &temperature);
 			if (ret != 0){
 				printf("dps368_get_values: %d \n", ret);
 				return 0;
 			}
 
-			// convert to Pa
 			pressure = pressure * 100;
+
+			printf("DPS368: pressure=%.2f Pa, temperature=%.2f C\n",
+				(double)pressure, (double)temperature);
+
 			notify_dps368_value(pressure, temperature);
 
+
 			float humidity = 0;
+
 			ret = sht41_get_temperature_and_humidity(&temperature, &humidity);
 			if (ret != 0)
 			{
@@ -834,17 +602,24 @@ for(;;)
 				return 0;
 			}
 
+			printf("SHT41: temperature=%.2f C, humidity=%.2f %%RH\n",
+				(double)temperature, (double)humidity);
+
 			notify_sht41_value(temperature, humidity);
 
 			// Store for compensation of SGP41 values
 			comp_humidity = humidity;
 			comp_temperature = temperature;
 
+
 			if (bmp585_read_data(&temperature, &pressure) != 0)
 			{
-				printf("CAnnot read bmp585 data\n");
+				printf("Cannot read bmp585 data\n");
 				return 0;
 			}
+
+			printf("BMP585: pressure=%.2f Pa, temperature=%.2f C\n",
+				(double)pressure, (double)temperature);
 
 			notify_bmp585_value(pressure, temperature);
 		}
@@ -852,9 +627,11 @@ for(;;)
 		counter++;
 		if (counter >= 9) counter = 0;
 
+
 		float mag_x = 0;
 		float mag_y = 0;
 		float mag_z = 0;
+
 		sensor_channel_get(bmm350_dev, SENSOR_CHAN_MAGN_X, &simple);
 		mag_x = sensor_value_to_float(&simple);
 
@@ -864,82 +641,63 @@ for(;;)
 		sensor_channel_get(bmm350_dev, SENSOR_CHAN_MAGN_Z, &simple);
 		mag_z = sensor_value_to_float(&simple);
 
-		// printf("VOC = %d \t NOX = %d\n", voc, nox);
-		
+		printf("BMM350: mag_x=%.3f, mag_y=%.3f, mag_z=%.3f\n",
+			(double)mag_x, (double)mag_y, (double)mag_z);
+
 		notify_bmm350_value(0, mag_x, mag_y, mag_z);
 
+
 		bmi323_values_t bmi323_values;
+
 		if (bmi323_get_data(&bmi323_values) != 0)
 		{
 			printf("Bmi323 get data error\n");
 			return 0;
 		}
+
+		printf("BMI323: acc_x=%d, acc_y=%d, acc_z=%d, gyr_x=%d, gyr_y=%d, gyr_z=%d\n",
+			bmi323_values.acc_x,
+			bmi323_values.acc_y,
+			bmi323_values.acc_z,
+			bmi323_values.gyr_x,
+			bmi323_values.gyr_y,
+			bmi323_values.gyr_z);
+
 		notify_bmi323_value(bmi323_values);
 
-		// Data available?
+
 		uint8_t fields_count = 0;
+
 		if (bme690_data_available(&fields_count) == 0)
 		{
 			for(uint8_t field_idx = 0; field_idx < fields_count; ++field_idx)
 			{
 				bme69x_data_t bme690_data = {0};
+
 				if (bme690_data_read(&bme690_data, field_idx))
 				{
+					printf("BME690[%u]: status=%u, gas_index=%u, meas_index=%u, "
+						"res_heat=%u, idac=%u, gas_wait=%u, "
+						"temperature=%.2f C, pressure=%.2f Pa, humidity=%.2f %%RH, gas_resistance=%.2f Ohm\n",
+						field_idx,
+						bme690_data.status,
+						bme690_data.gas_index,
+						bme690_data.meas_index,
+						bme690_data.res_heat,
+						bme690_data.idac,
+						bme690_data.gas_wait,
+						(double)bme690_data.temperature,
+						(double)bme690_data.pressure,
+						(double)bme690_data.humidity,
+						(double)bme690_data.gas_resistance);
+
 					notify_bme690_value(&bme690_data);
 				}
 			}
 		}
+
+		printf("--------------------------------------------------\n");
 	}
-
-/*
-	// Get serial number
-	uint8_t config[2] = {0x36,0x82};
-	uint8_t serial_number[9] = {0};
-
-	ret = i2c_write_dt(&dev_i2c, config, sizeof(config));
-	if(ret != 0){
-		printf("Failed to write to I2C device address %x at reg. %x \n\r", dev_i2c.addr,config[0]);
-		return 0;
-	}
-
-	ret = i2c_read_dt(&dev_i2c, serial_number, sizeof(serial_number));
-	if(ret != 0){
-		printf("Failed to read from I2C device address %x at Reg. %x \n\r", dev_i2c.addr,config[0]);
-		return 0;
-	}
-
-
-	// Execute conditioning
-	uint8_t conditioning_cmd[2] = {0x26,0x12};
-
-
-	// Start measurement
-
-
-	for (int i = 0; i <9; ++i){
-		printf("%d \n", serial_number[i]);
-	}
-
-*/
-
-	for(;;){
-		k_msleep(SLEEP_TIME_MS);
-	}
-
-
-	while (1) {
-		ret = gpio_pin_toggle_dt(&led);
-		if (ret < 0) {
-			return 0;
-		}
-
-		led_state = !led_state;
-		printf("LED state: %s\n", led_state ? "ON" : "OFF");
-		k_msleep(SLEEP_TIME_MS);
-
-	}
-
-
 
 	return 0;
 }

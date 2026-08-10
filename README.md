@@ -16,7 +16,10 @@ This project enables to demonstrate how to use the RAB7 SensorFusion board with 
 
 The PIN 1.02 is internally used for NFC communication and cannot be used for I2C communication.
 
-Therefor you need to connect the I2C SDA signal of the RAB7 SensorFusion board to the P1.13 pin of the nRF54LM20-DK.
+Therefor you need to connect the I2C SDA signal of the RAB7 SensorFusion board to the P1.05 pin of the nRF54LM20-DK.
+
+<img src="pictures/rev0_hw_change_1.png" style="zoom:100%;" />
+<img src="pictures/rev0_hw_change_2.png" style="zoom:100%;" />
 
 ## How to use this project
 
